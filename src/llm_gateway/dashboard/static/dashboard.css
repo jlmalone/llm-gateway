@@ -817,3 +817,16 @@ a { color: var(--cool); }
 .catalog-options summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .catalog-options[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .connections-list :is(summary,button,input,a):focus-visible { outline: 2px solid var(--cool); outline-offset: 3px; }
+
+#storage-review summary { cursor: pointer; font-weight: 650; color: var(--cool); }
+#storage-review summary span { margin-left: 8px; color: var(--muted); font: 12px var(--mono); }
+#storage-review p, #storage-review small { color: var(--muted); line-height: 1.5; }
+#storage-review p.snapshot-warning { color: var(--warm); }
+.snapshot-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.snapshot-actions input { display: block; max-width: 100%; margin-top: 5px; }
+.snapshot-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.snapshot-grid article { padding: 14px; border: 1px solid var(--line); background: var(--surface-deep); overflow-wrap: anywhere; }
+.snapshot-grid h3 { margin: 0 0 10px; }
+.snapshot-grid dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.snapshot-grid dt { color: var(--muted); }
+.snapshot-grid dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

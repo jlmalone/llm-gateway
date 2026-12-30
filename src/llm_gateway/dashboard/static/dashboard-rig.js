@@ -286,3 +286,116 @@ function renderFleet(fleet) {
     };
   });
 }
+
+// One-way local review. No Fleet API change, storage permission or device polling.
+;(() => {
+  const panel = $("#storage-review");
+  if (!panel || document.body.dataset.surface !== "local") return;
+  const input = $("#snapshot-input"), message = $("#snapshot-message");
+  const drive = $("#snapshot-drive"), transfer = $("#snapshot-transfer");
+  const ages = new Map();
+  let generation = 0, timer;
+  function check(ok) {
+    if (!ok) throw new Error("Unsupported snapshot");
+  }
+  function count(n) {
+    check(Number.isSafeInteger(n) && n >= 0);
+    return n.toLocaleString();
+  }
+  function observation(raw) {
+    const data = JSON.parse(raw);
+    if (data.schema === 1 && data.state === "unknown" && data.observedAt == null)
+      return [drive, null, [["Kernel state", "Unknown"]], "No device observation was available. Check the drive identity before retrying."];
+    check(data.schema === 1 && /^[a-zA-Z0-9-]{1,40}$/.test(data.device || "") &&
+      typeof data.device === "string" && Number.isSafeInteger(data.observedAt));
+    check(["running", "offline", "blocked", "quiesce", "counters-only", "unknown"].includes(data.state));
+    check([0, 1].includes(data.readOnly));
+    const rows = [
+      ["Kernel device", data.device],
+      ["Kernel state", data.state],
+      ["Block access", data.readOnly ? "Read only" : "Writable"],
+      ["Reads / writes", count(data.reads) + " / " + count(data.writes)],
+      ["In flight", count(data.inFlight)],
+      ["Queue depth", data.queueDepth == null ? "Unavailable" : count(data.queueDepth)],
+      ["Cumulative I/O errors", data.ioErrors == null ? "Unavailable" : count(data.ioErrors)]
+    ];
+    return [drive, data.observedAt * 1000, rows, "Counters alone cannot establish spindle state or readability."];
+  }
+  function progress(raw) {
+    const stamp = /^(\S+Z)\s+(.+)$/.exec(raw);
+    check(stamp);
+    const text = stamp[2];
+    const match = /^copy\s+(\d{1,3}(?:,\d{3})+|\d+)\s+(\d{1,3})%\s+(\d+(?:\.\d+)?[kKMGT]?B\/s)\s+/.exec(text);
+    const rows = [];
+    if (match) {
+      check(Number(match[2]) <= 100);
+      const files = /xfr#(\d+)/.exec(text);
+      rows.push(["Pass", "Copying at observation"], ["Bytes this pass", count(Number(match[1].replaceAll(",", "")))],
+        ["Reported rate", match[3]], ["Reported progress", match[2] + "%"],
+        ["Files this pass", files ? count(Number(files[1])) : "Unavailable"],
+        ["Discovery", text.includes("ir-chk=") ? "Still enumerating" : "Unknown"]);
+    } else {
+      const phase = /^(INCOMPLETE:|STOPPED:|copy exit=[1-9])/.test(text) ? "Interrupted" :
+        /^starting wired /.test(text) ? "Starting" :
+        /^(Gen1 missing-file pass complete\.|copy exit=0\b)/.test(text) ? "Copy pass finished" :
+        /^VERIFIED: checksum comparison clean$/.test(text) ? "Checksum comparison reported clean" : null;
+      check(phase);
+      rows.push(["Pass", phase]);
+    }
+    return [transfer, Date.parse(stamp[1]), rows, "Pass totals can overlap. Independent backup verification requires a receipt."];
+  }
+  function updateAges() {
+    for (const sample of ages.values()) {
+      const elapsed = Date.now() - sample.time;
+      const stale = elapsed > 300000 || elapsed < -60000;
+      sample.label.textContent = (elapsed < -60000 ? "Clock mismatch" : stale ? "Stale" : "Observed") +
+        " · " + new Date(sample.time).toLocaleString();
+      sample.label.classList.toggle("snapshot-warning", stale);
+    }
+  }
+  function render([target, time, rows, note]) {
+    check(time === null || (Number.isFinite(time) && time > 0 && time < 8640000000000000));
+    const label = document.createElement("p"), table = document.createElement("dl");
+    for (const [key, value] of rows) {
+      const term = document.createElement("dt"), detail = document.createElement("dd");
+      term.textContent = key;
+      detail.textContent = value;
+      table.append(term, detail);
+    }
+    const footer = document.createElement("small");
+    footer.textContent = note;
+    target.replaceChildren(label, table, footer);
+    if (time === null) {
+      ages.delete(target);
+      label.textContent = "Timestamp unavailable";
+      label.classList.add("snapshot-warning");
+    } else ages.set(target, { label, time });
+    updateAges();
+    if (!timer && ages.size) timer = setInterval(updateAges, 30000);
+  }
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file) return;
+    const request = ++generation;
+    input.value = "";
+    try {
+      check(file.size > 0 && file.size <= 65536);
+      const raw = (await file.text()).trim();
+      if (generation !== request) return;
+      render(raw.startsWith("{") ? observation(raw) : progress(raw));
+      message.textContent = "Loaded a local snapshot. Open a newer file to update it.";
+    } catch {
+      if (generation === request) message.textContent = "Nothing changed. Choose a schema 1 drive observation or a single copy status line up to 64 KiB.";
+    }
+  });
+  $("#snapshot-clear").onclick = () => {
+    generation++;
+    clearInterval(timer);
+    timer = undefined;
+    ages.clear();
+    drive.textContent = "No observation loaded.";
+    transfer.textContent = "No status loaded.";
+    message.textContent = "Cleared.";
+  };
+  panel.hidden = false;
+})();

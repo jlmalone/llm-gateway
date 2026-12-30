@@ -37,6 +37,21 @@
       <h2>Gateways</h2>
       <div id="fleet-gateways" class="fleet-grid"></div>
     </section>
+    <section id="storage-review" class="rig-panel" hidden>
+      <details>
+        <summary>Storage and transfers <span>Local snapshots</span></summary>
+        <p>Open a drive observation or a transfer status file. Each stays in this page until you clear it or reload.</p>
+        <div class="snapshot-actions">
+          <label>Snapshot file <input type="file" id="snapshot-input"></label>
+          <button type="button" class="act" id="snapshot-clear">Clear both</button>
+        </div>
+        <p id="snapshot-message" role="status"></p>
+        <div class="snapshot-grid">
+          <article><h3>Drive</h3><div id="snapshot-drive">No observation loaded.</div></article>
+          <article><h3>Transfer</h3><div id="snapshot-transfer">No status loaded.</div></article>
+        </div>
+      </details>
+    </section>
     <section class="rig-panel">
       <h2>Recipients</h2>
       <div id="fleet-recipients" class="fleet-grid"></div>

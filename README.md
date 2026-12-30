@@ -137,3 +137,7 @@ the new service. Existing GPU-host edits and running services are not overwritte
 
 Cross-machine task scheduling is available as an opt-in Gateway feature via
 [the fleet scheduler bringup](docs/FLEET_SCHEDULER_BRINGUP_20261202.md).
+
+### Local storage observations
+
+See [Storage and transfer review](docs/STORAGE_REVIEW.md) for the optional Fleet panel, input examples and rollout checklist.
